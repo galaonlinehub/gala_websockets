@@ -185,16 +185,17 @@ export async function handleSendMessage({ socket, data, namespace, redisOps }) {
       }
     }
 
-    const payload = { ...message, deliveredUserIds };
+    const payload = { ...message, delivered_user_ids: deliveredUserIds };
     const client = makeAuthenticatedRequest(context.token, context.isDev);
 
     try {
-      const result = await client.post("/chat/messages", payload);
+      const result = await client.post(`chats/${chat_id}/messages`, payload);
+      const savedMessage = result?.data?.data;
 
-      if (result?.data?.id) {
+      if (savedMessage?.id) {
         const oldMessageId = String(tempMessageId);
-        const newMessageId = String(result.data.id);
-        message.id = result.data.id;
+        const newMessageId = String(savedMessage.id);
+        message.id = savedMessage.id;
 
         namespace.to(chat_id).emit(EVENTS.CHAT_MESSAGE_ID_UPDATE, {
           old_id: oldMessageId,

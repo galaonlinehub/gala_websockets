@@ -31,18 +31,15 @@ export const envConfig = {
   port: process.env.PORT,
   baseUrl: process.env.BASE_URL,
   apiBaseUrl: process.env.API_BASE_URL,
-  jwtPublicKey:
-    env === "production"
-      ? fs.readFileSync(
-          path.resolve("/var/www/laravel/storage/oauth-public.key"),
-          "utf8"
-        )
-      : fs.readFileSync(
-          path.resolve(
-            "/Users/denismgaya/devs/Gala/Projects/Gala-web-app/storage/oauth-public.key"
-          ),
-          "utf8"
-        ),
+  jwtPublicKey: fs.readFileSync(
+    path.resolve(
+      process.env.JWT_PUBLIC_KEY_PATH ||
+        (env === "production"
+          ? "/var/www/laravel/storage/oauth-public.key"
+          : "/Users/denismgaya/devs/Gala/Projects/Gala-web-app/storage/oauth-public.key")
+    ),
+    "utf8"
+  ),
   corsOrigins: process.env.CORS_ORIGINS
     ? process.env.CORS_ORIGINS.split(",")
     : "*",
