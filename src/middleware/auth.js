@@ -33,7 +33,7 @@ export function authenticateSocket(socket, next) {
           "Headers: " + JSON.stringify(client.defaults.headers.common, null, 2)
         );
 
-        const response = await client.get("user/mini-details");
+        const response = await client.get("users/me");
 
         if (response.status !== 200) {
           const message =
@@ -48,7 +48,7 @@ export function authenticateSocket(socket, next) {
           return next(error);
         }
 
-        socket.user = response.data;
+        socket.user = response.data.data;
         socket.token = token;
         socket.isDev = isDev;
 
