@@ -16,7 +16,15 @@ export function extractAuthMetadata(socket) {
       : "") ||
     query.token;
 
-  const devIndicators = ["localhost", "edutz.galahub.tz"];
+  // "localhost" deliberately excluded from devIndicators: it fires
+  // whenever the frontend is run locally, even against a fully local
+  // Laravel instance — which then flips Laravel's UseDevDatabase
+  // middleware + PassportDatabaseServiceProvider onto the separate
+  // dev_pgsql database, where a locally-issued token/user never exists,
+  // causing a false "Unauthenticated" (confirmed by direct reproduction:
+  // a real, valid, unexpired token 401s only when this header is sent).
+  // edutz.galahub.tz (the real staging frontend) is unaffected by this.
+  const devIndicators = ["edutz.galahub.tz"];
   const isDev =
     query.mode === "development" ||
     devIndicators.some(

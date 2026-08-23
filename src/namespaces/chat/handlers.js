@@ -15,8 +15,8 @@ import { logger } from "../../utils/logger.js";
 import pinnoLogger from "../../utils/pinno-logger.js";
 import { emitSocketError } from "../../utils/socket-error.js";
 import {
+  resetOwnUnreadCount,
   updateMessageStatus,
-  updateUnreadCounts,
   updateUserStatus,
 } from "./helpers.js";
 import {
@@ -108,7 +108,12 @@ export async function handleSocialConnect({ socket, userId, chats, redisOps }) {
     const userStatusData = {
       user_id: userId,
       status: USER_STATUSES.ONLINE,
-      device_info: socket.handshake.headers["user-agent"] || null,
+      // V2's UpdateUserStatusRequest requires device_info to be
+      // nullable|array — a bare user-agent string 422s (confirmed by
+      // direct reproduction). Wrapped to match.
+      device_info: socket.handshake.headers["user-agent"]
+        ? { user_agent: socket.handshake.headers["user-agent"] }
+        : null,
     };
 
     await updateUserStatus(userStatusData, context);
@@ -160,8 +165,6 @@ export async function handleSendMessage({ socket, data, namespace, redisOps }) {
 
     console.warn(deliveredUserIds, "users online");
 
-    const unreadCountsPayload = [];
-
     for (const participantId of participants) {
       if (participantId !== sender_id) {
         const unreadCount = await incrementUnreadCount(
@@ -169,11 +172,6 @@ export async function handleSendMessage({ socket, data, namespace, redisOps }) {
           chat_id,
           redisOps,
         );
-
-        unreadCountsPayload.push({
-          user_id: participantId,
-          unread_count: unreadCount,
-        });
 
         namespace
           .to(ROOMS.user(participantId))
@@ -222,7 +220,12 @@ export async function handleSendMessage({ socket, data, namespace, redisOps }) {
       return;
     }
 
-    await updateUnreadCounts(unreadCountsPayload, chat_id, context);
+    // No separate persistence call needed here anymore — Laravel's
+    // MessageService::store() (invoked by the client.post above) now
+    // increments every other participant's unread_count itself, in the
+    // same DB transaction as the message. This block only handled the
+    // live Redis/socket side (already done above); the old HTTP call here
+    // hit an incompatible V2 endpoint and always failed silently.
   } catch (e) {
     socket.emit(EVENTS.CHAT_MESSAGE_FAILED, {
       message_id: data.temp_id || Date.now(),
@@ -280,7 +283,7 @@ export async function handleMessageRead({ socket, data, namespace, redisOps }) {
   });
 
   await updateMessageStatus(messages, user_id, MESSAGE_RECEIPTS.READ, context);
-  await updateUnreadCounts([{ user_id, unread_count: 0 }], chat_id, context);
+  await resetOwnUnreadCount(chat_id, context);
 }
 
 export function handleTyping({ socket, data }) {
@@ -329,7 +332,9 @@ export async function handleDisconnect({
   const userStatusData = {
     user_id: userId,
     status: USER_STATUSES.OFFLINE,
-    device_info: socket.handshake.headers["user-agent"] || null,
+    device_info: socket.handshake.headers["user-agent"]
+      ? { user_agent: socket.handshake.headers["user-agent"] }
+      : null,
   };
 
   await updateUserStatus(userStatusData, context);
