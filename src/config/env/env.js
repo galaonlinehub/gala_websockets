@@ -35,8 +35,13 @@ export const envConfig = {
     path.resolve(
       process.env.JWT_PUBLIC_KEY_PATH ||
         (env === "production"
-          ? "/var/www/laravel/storage/oauth-public.key"
-          : "/Users/denismgaya/devs/Gala/Projects/Gala-web-app/storage/oauth-public.key")
+          ? "/var/www/backend/storage/oauth-public.key"
+          // Matches the sibling-directory layout every dev checkout uses
+          // (edusockets/ and Gala-web-app/ side by side) and the same
+          // relative path .env.development already sets explicitly — this
+          // fallback only runs if that env var is somehow unset. Not a
+          // specific developer's personal machine path.
+          : "../Gala-web-app/storage/oauth-public.key")
     ),
     "utf8"
   ),
