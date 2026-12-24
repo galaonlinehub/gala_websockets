@@ -1,5 +1,7 @@
 export const RedisKeys = {
   participants: (chatId) => `chat:${chatId}:participants`,
+  // Whether a user may post in a chat (class group chats are teacher-only).
+  canPost: (chatId, userId) => `chat:${chatId}:canpost:${userId}`,
   messages: (chatId) => `chat:${chatId}:messages`,
   messagesList: (chatId) => `chat:${chatId}:messages:list`,
   delivered: (chatId, userId) => `delivered:${chatId}:${userId}`,

@@ -23,7 +23,7 @@ export function setupNamespaces(io, redisClient, redisOps) {
     const registeredNamespaces = Array.from(io._nsps.keys());
     logger.info(`Registered namespaces: ${registeredNamespaces.join(", ")}`);
 
-    setupRedisSubscriptions({ payment: paymentNamespace, notifications: notificationsNamespace });
+    setupRedisSubscriptions({ payment: paymentNamespace, notifications: notificationsNamespace }, redisOps);
 
     logger.info("All namespaces initialized successfully");
 
@@ -38,7 +38,7 @@ export function setupNamespaces(io, redisClient, redisOps) {
   }
 }
 
-async function setupRedisSubscriptions(namespaces) {
+async function setupRedisSubscriptions(namespaces, redisOps) {
   await subscribeToChannel(config.redis.channels, (message) => {
 
     try {
@@ -76,6 +76,13 @@ async function setupRedisSubscriptions(namespaces) {
         donationEvent(paymentNamespace, data);
       } else if (parsedMessage.event === "lessonStartingSoon") {
         lessonReminder(notificationsNamespace, data);
+      } else if (parsedMessage.event === "chat.members.changed" && data.chat_id) {
+        // The cached member list is now stale: drop it so the next message
+        // reloads it from the API (new students get messages, removed ones
+        // stop getting them).
+        redisOps
+          ?.delete(config.redis.keys.participants(data.chat_id))
+          .catch((err) => logger.error("Failed to clear chat members cache:", err));
       }
     } catch (error) {
       logger.error("Error processing subscription message:", error);

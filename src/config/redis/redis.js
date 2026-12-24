@@ -20,9 +20,16 @@ export const redisConfig = {
   keys: RedisKeys,
   ttl: RedisTTLs,
   operations: RedisOperations,
+  // Laravel prefixes broadcast channels with its Redis prefix
+  // (REDIS_PREFIX, default "<app_name>_database_"). Production keeps the
+  // default; the staging instance sets REDIS_CHANNEL_PREFIX to the staging
+  // API's prefix (galastaging_database_) so the two never hear each
+  // other's payment events, even on a shared Redis server.
   channels: [
-    "galaeducation_database_payments",
-    "galaeducation_database_donations"
+    `${process.env.REDIS_CHANNEL_PREFIX || "galaeducation_database_"}payments`,
+    `${process.env.REDIS_CHANNEL_PREFIX || "galaeducation_database_"}donations`,
+    // Chat membership changes (class group chats gaining/losing students).
+    `${process.env.REDIS_CHANNEL_PREFIX || "galaeducation_database_"}chats`,
   ],
 };
 
