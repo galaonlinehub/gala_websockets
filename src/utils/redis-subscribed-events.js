@@ -13,7 +13,11 @@ export const donationEvent = (n, m) => {
       return;
     }
 
-    n.to(room_name).emit(EVENTS.DONATION, message);
+    // Emits the full Redis payload (m), not just the message string — the
+    // web client's `useDonationListener` reads `paymentMsg?.status`, which
+    // is always undefined when only the bare message string is emitted.
+    // Same fix as `payments` below.
+    n.to(room_name).emit(EVENTS.DONATION, m);
   } catch (e) {
     emitSocketError(n, e);
 
@@ -30,7 +34,15 @@ export const payments = (n, m) => {
       return;
     }
 
-    n.to(clientEmail).emit(EVENTS.PAYMENT_RESPONSE, message);
+    // Emits the full Redis payload (m) — includes `status`, which is what
+    // both clients actually check (Confirm.jsx's `data.status === "success"`,
+    // gala_app's `payment_checkout_screen.dart` checking `data['status']`).
+    // Previously emitted only the bare `message` string, so `data.status`
+    // was always undefined regardless of what PaymentSuccessEvent sent —
+    // confirmed as the real reason neither a success nor a failure ever
+    // produced any UI update, on either web or mobile: the status value
+    // never actually reached the client at all.
+    n.to(clientEmail).emit(EVENTS.PAYMENT_RESPONSE, m);
     pinnoLogger.info(`Payment event sent to ${clientEmail}`);
   } catch (e) {
     emitSocketError(n, e);

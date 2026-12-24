@@ -15,6 +15,7 @@ import { logger } from "../../utils/logger.js";
 import pinnoLogger from "../../utils/pinno-logger.js";
 import { emitSocketError } from "../../utils/socket-error.js";
 import {
+  canPostInChat,
   resetOwnUnreadCount,
   updateMessageStatus,
   updateUserStatus,
@@ -127,6 +128,17 @@ export async function handleSendMessage({ socket, data, namespace, redisOps }) {
     const { id, chat_id, sender_id } = data;
     const context = authContext(socket);
     const tempMessageId = id;
+
+    // Checked before anything is relayed: in a class group chat only the
+    // teacher posts, so a student's message must not reach anyone.
+    const senderId = String(socket.handshake.query.user_id || sender_id);
+    if (!(await canPostInChat(chat_id, senderId, context, redisOps))) {
+      socket.emit(EVENTS.CHAT_MESSAGE_FAILED, {
+        id: tempMessageId,
+        error: "Only the teacher can post in this class chat.",
+      });
+      return;
+    }
     const participantObj = { chatId: chat_id, redisOps, context, socket };
     const participants = await getParticipantsWithFallback(participantObj);
 
